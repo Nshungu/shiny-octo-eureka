@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Currency Exchange - Glory Academy</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<style>
+:root{--bg:#f0f2f5;--card:#fff;--text:#1a1a2e;--sec:#4a4a6a;--accent:#667eea;--grad:linear-gradient(135deg,#667eea,#764ba2);--border:#e0e0e0;--ok:#10b981;--bad:#ef4444;--warn:#f59e0b;--shadow:0 4px 20px rgba(0,0,0,.08)}
+[data-theme="dark"]{--bg:#0f0f1a;--card:#16162a;--text:#f0f0f5;--sec:#a0a0b0;--border:#2a2a40;--ok:#34d399;--bad:#f87171;--warn:#fbbf24;--shadow:0 4px 20px rgba(0,0,0,.3)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Segoe UI,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;transition:.3s}
+.app{max-width:1200px;margin:auto;padding:20px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;margin-bottom:30px}
+h1{font-size:1.5rem}h2{font-size:1.1rem;margin-bottom:16px}
+.theme-btn{background:var(--card);border:1px solid var(--border);border-radius:30px;padding:8px 16px;cursor:pointer;color:var(--text)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:768px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:16px;padding:24px;box-shadow:var(--shadow);border:1px solid var(--border);margin-bottom:20px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border)}
+th{font-size:.8rem;color:var(--sec);text-transform:uppercase}
+.rate{font-family:monospace;font-weight:600}.up{color:var(--ok)}.down{color:var(--bad)}
+.form-group{margin-bottom:16px}label{display:block;margin-bottom:6px;font-size:.9rem;color:var(--sec)}
+input,select{width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:1rem}
+.row{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
+.swap{padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg);cursor:pointer;font-size:1.2rem;color:var(--accent)}
+.btn{padding:12px 24px;border-radius:10px;border:none;font-size:.95rem;font-weight:600;cursor:pointer;transition:.2s;display:inline-flex;gap:8px;align-items:center}
+.btn-pri{background:var(--grad);color:#fff;width:100%}.btn-sec{background:var(--bg);border:1px solid var(--border);color:var(--text)}.btn-dan{background:rgba(239,68,68,.1);border:1px solid var(--bad);color:var(--bad)}
+.btn:hover{opacity:.9;transform:translateY(-1px)}
+.result{background:var(--bg);border-radius:12px;padding:16px;margin-top:16px}
+.r{display:flex;justify-content:space-between;padding:6px 0}.r.total{font-weight:700;font-size:1.1rem;border-top:1px solid var(--border);margin-top:6px;padding-top:12px}
+.flash{animation:f 1s infinite alternate}@keyframes f{from{color:var(--warn)}to{color:var(--bad)}}
+.alert{padding:12px 16px;border-radius:10px;margin-bottom:16px;display:flex;gap:10px;align-items:center}
+.warn{background:rgba(245,158,11,.15);border:1px solid var(--warn);color:var(--warn)}
+.ok{background:rgba(16,185,129,.15);border:1px solid var(--ok);color:var(--ok)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat{background:var(--card);border-radius:12px;padding:16px;text-align:center;border:1px solid var(--border);box-shadow:var(--shadow)}
+.stat .l{font-size:.8rem;color:var(--sec);text-transform:uppercase}
+.stat .v{font-size:1.4rem;font-weight:700}
+.profit{color:var(--ok)}.loss{color:var(--bad)}
+.actions{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.empty{text-align:center;padding:40px;color:var(--sec)}
+.ts{font-size:.8rem;color:var(--sec);text-align:right;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="app" class="app">
+<header><div><h1>Currency Exchange</h1><span style="font-size:.85rem;color:var(--sec)">Glory Academy - SWD L3</span></div><button class="theme-btn" @click="toggleTheme">{{ dark?'Light':'Dark' }} Mode</button></header>
+<div class="stats">
+<div class="stat"><div class="l">Transactions</div><div class="v">{{ transactions.length }}</div></div>
+<div class="stat"><div class="l">P/L</div><div class="v" :class="pl>=0?'profit':'loss'">{{ pl>=0?'+':'' }}{{ format(pl) }}</div></div>
+<div class="stat"><div class="l">Total Fees</div><div class="v">{{ format(totalFees) }}</div></div>
+</div>
+<div class="grid">
+<div class="card"><h2>Exchange Rates</h2><table><tr><th>Pair</th><th>Rate</th><th>Change</th></tr><tr v-for="(r,p) in rates" :key="p"><td>{{ p }}</td><td class="rate">{{ r.toFixed(4) }}</td><td :class="changes[p]>=0?'up':'down'">{{ changes[p]>=0?'+':'' }}{{ changes[p].toFixed(2) }}%</td></tr></table><div class="ts">Updated: {{ lastUpdate }}</div></div>
+<div class="card"><h2>Convert Currency</h2><div v-if="feeAlert" class="alert warn">Fee is {{ feePct.toFixed(2) }}% — above 1.5%!</div><div v-if="msg" :class="msg.type==='ok'?'alert ok':'alert warn'">{{ msg.text }}</div><div class="form-group"><label>Amount</label><input type="number" v-model.number="amount" min="0" step="0.01"></div><div class="row"><div class="form-group"><label>From</label><select v-model="from"><option v-for="c in currencies" :value="c">{{ c }}</option></select></div><button class="swap" @click="swap">&#8644;</button><div class="form-group"><label>To</label><select v-model="to"><option v-for="c in currencies" :value="c">{{ c }}</option></select></div></div><div class="result"><div class="r"><span>Rate</span><span>1 {{ from }} = {{ pairRate.toFixed(4) }} {{ to }}</span></div><div class="r"><span>Gross</span><span>{{ format(gross) }}</span></div><div class="r" :class="{flash:feeAlert}"><span>Fee ({{ feePct.toFixed(2) }}%)</span><span>{{ format(fee) }}</span></div><div class="r total"><span>You Receive</span><span>{{ format(net) }}</span></div></div><button class="btn btn-pri" style="margin-top:16px" @click="doConvert">Convert</button></div>
+</div>
+<div class="card">
+<h2>Transaction History</h2>
+<div class="actions"><button class="btn btn-sec" @click="fluctuate">Market Fluctuation</button><button class="btn btn-dan" @click="reset">Reset Portfolio</button></div>
+<div v-if="!transactions.length" class="empty">No transactions yet.</div>
+<table v-else><tr><th>Time</th><th>Pair</th><th>Amount</th><th>Rate</th><th>Fee</th><th>Received</th><th>P/L</th></tr><tr v-for="t in sortedTx" :key="t.id"><td>{{ t.time }}</td><td>{{ t.from }} &#8594; {{ t.to }}</td><td>{{ format(t.amount) }}</td><td>{{ t.rate.toFixed(4) }}</td><td :class="t.feePct>1.5?'loss':''">{{ t.feePct.toFixed(2) }}%</td><td>{{ format(t.received) }}</td><td :class="t.pl>=0?'profit':'loss'">{{ t.pl>=0?'+':'' }}{{ format(t.pl) }}</td></tr></table>
+</div>
+</div>
+<script>
+const { createApp } = Vue;
+
+createApp({
+  data() {
+    return {
+      dark: false,
+      currencies: ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'RWF'],
+      baseRates: {
+        'USD/EUR': 0.85,
+        'USD/GBP': 0.73,
+        'USD/JPY': 110.5,
+        'USD/CAD': 1.25,
+        'EUR/GBP': 0.86,
+        'EUR/JPY': 130.2,
+        'EUR/CAD': 1.47,
+        'GBP/JPY': 151.5,
+        'GBP/CAD': 1.71,
+        'JPY/CAD': 0.0113,
+        'USD/RWF': 1400,
+        'EUR/RWF': 1647.06,
+        'GBP/RWF': 1917.81,
+        'JPY/RWF': 12.67,
+        'CAD/RWF': 1120
+      },
+      rates: {},
+      changes: {},
+      amount: 100,
+      from: 'USD',
+      to: 'EUR',
+      feePct: 1,
+      transactions: [],
+      msg: null,
+      lastUpdate: '-'
+    };
+  },
+  computed: {
+    pairRate() {
+      const k = this.from + '/' + this.to;
+      if (this.rates[k]) return this.rates[k];
+      if (this.from === this.to) return 1;
+      const rev = this.to + '/' + this.from;
+      return this.rates[rev] ? 1 / this.rates[rev] : 1;
+    },
+    gross() {
+      return this.amount * this.pairRate;
+    },
+    fee() {
+      return this.gross * this.feePct / 100;
+    },
+    net() {
+      return this.gross - this.fee;
+    },
+    feeAlert() {
+      return this.feePct > 1.5;
+    },
+    pl() {
+      return this.transactions.reduce((s, t) => s + t.pl, 0);
+    },
+    totalFees() {
+      return this.transactions.reduce((s, t) => s + t.fee, 0);
+    },
+    sortedTx() {
+      return [...this.transactions].sort((a, b) => b.id - a.id);
+    }
+  },
+  watch: {
+    amount() {
+      this.randomFee();
+    },
+    from() {
+      this.randomFee();
+    },
+    to() {
+      this.randomFee();
+    },
+    transactions: {
+      deep: true,
+      handler(v) {
+        localStorage.setItem('tx', JSON.stringify(v));
+      }
+    }
+  },
+  mounted() {
+    this.initRates();
+    const saved = localStorage.getItem('tx');
+    if (saved) this.transactions = JSON.parse(saved);
+    this.randomFee();
+    this.lastUpdate = new Date().toLocaleString();
+  },
+  methods: {
+    initRates() {
+      const m = { EUR: 0.85, GBP: 0.73, JPY: 110.5, CAD: 1.25, RWF: 1400 };
+      for (let i = 0; i < this.currencies.length; i++) {
+        for (let j = i + 1; j < this.currencies.length; j++) {
+          const a = this.currencies[i];
+          const b = this.currencies[j];
+          if (a === 'USD') {
+            this.rates[a + '/' + b] = m[b] || 1;
+            this.changes[a + '/' + b] = 0;
+          } else if (b === 'USD') {
+            this.rates[a + '/' + b] = 1 / (m[a] || 1);
+            this.changes[a + '/' + b] = 0;
+          } else {
+            this.rates[a + '/' + b] = (m[b] || 1) / (m[a] || 1) + Math.random() * 0.02 - 0.01;
+            this.changes[a + '/' + b] = 0;
+          }
+        }
+      }
+    },
+    randomFee() {
+      this.feePct = 0.5 + Math.random() * 1.5;
+    },
+    toggleTheme() {
+      this.dark = !this.dark;
+      document.documentElement.setAttribute('data-theme', this.dark ? 'dark' : 'light');
+    },
+    swap() {
+      [this.from, this.to] = [this.to, this.from];
+    },
+    fluctuate() {
+      for (const k in this.rates) {
+        const c = Math.random() * 10 - 5;
+        this.rates[k] *= 1 + c / 100;
+        this.changes[k] = c;
+      }
+      this.lastUpdate = new Date().toLocaleString();
+    },
+    doConvert() {
+      if (this.amount <= 0) {
+        this.show('Enter a positive amount', 'warn');
+        return;
+      }
+      if (this.from === this.to) {
+        this.show('Select different currencies', 'warn');
+        return;
+      }
+      const rate = this.pairRate;
+      const gross = this.amount * rate;
+      const fee = this.fee;
+      const net = gross - fee;
+      const mk = this.baseRates[this.from + '/' + this.to] || this.baseRates[this.to + '/' + this.from] || rate;
+      const pl = (rate * (1 - this.feePct / 100) - mk) * this.amount;
+      this.transactions.push({
+        id: Date.now(),
+        time: new Date().toLocaleString(),
+        from: this.from,
+        to: this.to,
+        amount: this.amount,
+        rate: rate,
+        feePct: this.feePct,
+        fee: fee,
+        received: net,
+        pl: pl
+      });
+      this.show('Converted ' + this.amount + ' ' + this.from + ' to ' + net.toFixed(2) + ' ' + this.to, 'ok');
+      this.randomFee();
+    },
+    show(text, type) {
+      this.msg = { text: text, type: type };
+      setTimeout(() => {
+        this.msg = null;
+      }, 3000);
+    },
+    reset() {
+      if (confirm('Clear all transactions?')) {
+        this.transactions = [];
+        localStorage.removeItem('tx');
+      }
+    },
+    format(n) {
+      return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
