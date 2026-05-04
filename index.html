@@ -47,7 +47,7 @@ input,select{width:100%;padding:10px 14px;border-radius:10px;border:1px solid va
 </head>
 <body>
 <div id="app" class="app">
-<header><div><h1>Currency Exchange</h1><span style="font-size:.85rem;color:var(--sec)">Glory Academy - SWD L3</span></div><button class="theme-btn" @click="toggleTheme">{{ dark?'Light':'Dark' }} Mode</button></header>
+<header><div><h1>Currency Exchange</h1><span style="font-size:.85rem;color:var(--sec)">Glory Academy - SWD L3</span></div><button class="theme-btn" @click="toggleTheme" aria-label="Toggle dark mode">{{ dark?'Light':'Dark' }} Mode</button></header>
 <div class="stats">
 <div class="stat"><div class="l">Transactions</div><div class="v">{{ transactions.length }}</div></div>
 <div class="stat"><div class="l">P/L</div><div class="v" :class="pl>=0?'profit':'loss'">{{ pl>=0?'+':'' }}{{ format(pl) }}</div></div>
